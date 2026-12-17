@@ -1,0 +1,109 @@
+name: SEAR release candidate
+on:
+  push:
+    branches: [labs/sovereign-memory-v2]
+    paths: ['release/**', '.github/workflows/sear-release.yml']
+  workflow_dispatch:
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Native CPython and terminal tests
+        working-directory: release
+        run: python -X utf8 -m unittest -v test_release
+      - name: Browser and original CETI signature interop
+        working-directory: release
+        run: |
+          node --check web/mya-model-worker.js
+          node web/test-regula.mjs
+          python test_interop.py
+      - name: Browser source reconstruction tests
+        if: runner.os == 'Linux'
+        working-directory: release
+        run: |
+          node --test web/code-core.test.mjs
+          python -c "from pathlib import Path; s=Path('web/index.html').read_text(); Path('/tmp/hive-release.mjs').write_text(s.split('<script type=\"module\">')[1].split('</script>')[0])"
+          node --check /tmp/hive-release.mjs
+  live-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and start local Ollama
+        shell: bash
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 1; done
+          ollama pull qwen3.5:0.8b
+      - name: Real local Qwen reconstruction and execution
+        working-directory: release
+        run: python live_model_test.py | tee live-model-result.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-qwen-evidence
+          path: release/live-model-result.json
+  package:
+    if: ${{ always() && needs.native.result == 'success' && github.ref == 'refs/heads/labs/sovereign-memory-v2' }}
+    needs: [native, live-model]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: virtuehearts/Mya04
+          ref: dce82b1ef8033c5b64b372282ff16f6e53099a4b
+          path: upstream-mya
+          sparse-checkout: docs/artwork/beta16_mya_banner.webp
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Package standalone release
+        env:
+          LIVE_STATUS: ${{ needs.live-model.result }}
+        run: |
+          mkdir -p release/web/assets
+          cp upstream-mya/docs/artwork/beta16_mya_banner.webp release/web/assets/mya.webp
+          printf 'Native Windows/Linux and interop: passed\nLive Qwen test job: %s\nBrowser live GPU not validated.\nCommit: %s\n' "$LIVE_STATUS" "$GITHUB_SHA" > release/TEST-STATUS.txt
+          python - <<'PY'
+          import pathlib, zipfile, hashlib
+          root=pathlib.Path('release')
+          with zipfile.ZipFile('HiveMind-SEAR-v0.2.0-rc1.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file() and '__pycache__' not in p.parts and p.suffix!='.pyc':z.write(p,'HiveMind-SEAR/'+p.relative_to(root).as_posix())
+          p=pathlib.Path('HiveMind-SEAR-v0.2.0-rc1.zip')
+          pathlib.Path(str(p)+'.sha256').write_text(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HiveMind-SEAR-v0.2.0-rc1
+          path: |
+            HiveMind-SEAR-v0.2.0-rc1.zip
+            HiveMind-SEAR-v0.2.0-rc1.zip.sha256
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_STATUS: ${{ needs.live-model.result }}
+        run: |
+          tag=v0.2.0-sear-rc1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" HiveMind-SEAR-v0.2.0-rc1.zip HiveMind-SEAR-v0.2.0-rc1.zip.sha256 --clobber
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "HiveMind SEAR / Mya04 v0.2.0 RC1" --notes "Native Windows/Linux and CETI ledger interoperability tests passed. Live Qwen job: $LIVE_STATUS. Browser GPU and formal SEAR conformance not validated. See release README." HiveMind-SEAR-v0.2.0-rc1.zip HiveMind-SEAR-v0.2.0-rc1.zip.sha256
+          fi
