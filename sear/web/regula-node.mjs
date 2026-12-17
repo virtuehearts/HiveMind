@@ -110,11 +110,54 @@ const secpVerifyDigest = async (pubkeyHex, digestBytes, sigHex) => {
 
 export const sha=async s=>toHex(await digest(typeof s==='string'?enc.encode(s):s));
 export const hex=toHex,fromHex=unhex;
+function ripemd160(msg){
+ const r1=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,7,4,13,1,10,6,15,3,12,0,9,5,2,14,11,8,3,10,14,4,9,15,8,1,2,7,0,6,13,11,5,12,1,9,11,10,0,8,12,4,13,3,7,15,14,5,6,2,4,0,5,9,7,12,2,10,14,1,3,8,11,6,15,13];
+ const r2=[5,14,7,0,9,2,11,4,13,6,15,8,1,10,3,12,6,11,3,7,0,13,5,10,14,15,8,12,4,9,1,2,15,5,1,3,7,14,6,9,11,8,12,2,10,0,4,13,8,6,4,1,3,11,15,0,5,12,2,13,9,7,10,14,12,15,10,4,1,5,8,7,6,2,13,14,0,3,9,11];
+ const s1=[11,14,15,12,5,8,7,9,11,13,14,15,6,7,9,8,7,6,8,13,11,9,7,15,7,12,15,9,11,7,13,12,11,13,6,7,14,9,13,15,14,8,13,6,5,12,7,5,11,12,14,15,14,15,9,8,9,14,5,6,8,6,5,12,9,15,5,11,6,8,13,12,5,12,13,14,11,8,5,6];
+ const s2=[8,9,9,11,13,15,15,5,7,7,8,11,14,14,12,6,9,13,15,7,12,8,9,11,7,7,12,7,6,15,13,11,9,7,15,11,8,6,6,14,12,13,5,14,13,13,7,5,15,5,8,11,14,14,6,14,6,9,12,9,12,5,15,8,8,5,12,9,12,5,14,6,8,13,6,5,15,13,11,11];
+ const rol=(x,n)=>(x<<n)|(x>>>(32-n));
+ const f=(j,x,y,z)=>j<16?x^y^z:j<32?(x&y)|(~x&z):j<48?(x|~y)^z:j<64?(x&z)|(y&~z):x^(y|~z);
+ const K1=[0,0x5a827999,0x6ed9eba1,0x8f1bbcdc,0xa953fd4e],K2=[0x50a28be6,0x5c4dd124,0x6d703ef3,0x7a6d76e9,0];
+ const ml=msg.length,padLen=((ml+9+63)>>6<<6),buf=new Uint8Array(padLen);buf.set(msg);buf[ml]=0x80;
+ const dv=new DataView(buf.buffer);dv.setUint32(padLen-8,(ml*8)>>>0,true);dv.setUint32(padLen-4,Math.floor(ml/0x20000000),true);
+ let h0=0x67452301,h1=0xefcdab89,h2=0x98badcfe,h3=0x10325476,h4=0xc3d2e1f0;
+ for(let off=0;off<padLen;off+=64){
+  const X=[];for(let i=0;i<16;i++)X[i]=dv.getUint32(off+i*4,true);
+  let[a1,b1,c1,d1,e1]=[h0,h1,h2,h3,h4],[a2,b2,c2,d2,e2]=[h0,h1,h2,h3,h4];
+  for(let j=0;j<80;j++){
+   let t=(rol((a1+f(j,b1,c1,d1)+X[r1[j]]+K1[j>>4])|0,s1[j])+e1)|0;a1=e1;e1=d1;d1=rol(c1,10);c1=b1;b1=t;
+   t=(rol((a2+f(79-j,b2,c2,d2)+X[r2[j]]+K2[j>>4])|0,s2[j])+e2)|0;a2=e2;e2=d2;d2=rol(c2,10);c2=b2;b2=t;
+  }
+  const t=(h1+c1+d2)|0;h1=(h2+d1+e2)|0;h2=(h3+e1+a2)|0;h3=(h4+a1+b2)|0;h4=(h0+b1+c2)|0;h0=t;
+ }
+ const out=new Uint8Array(20),od=new DataView(out.buffer);[h0,h1,h2,h3,h4].forEach((x,i)=>od.setUint32(i*4,x>>>0,true));return out;
+}
+const _uncompressedHex=raw=>{const[x,y]=_secpMul(BigInt('0x'+toHex(raw))%SECP.n);return '04'+_hexPad(x,64)+_hexPad(y,64)};
+const _base58check=async payload=>{const full=new Uint8Array([...payload,...(await double(payload)).slice(0,4)]);const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';let n=BigInt('0x'+toHex(full)),out='';while(n>0n){out=B58[Number(n%58n)]+out;n/=58n}let z=0;while(z<full.length&&full[z]===0)z++;return '1'.repeat(z)+out};
 export async function identity(raw){
  if(raw.length!==32||BigInt('0x'+toHex(raw))===0n||BigInt('0x'+toHex(raw))>=SECP.n)throw Error('Invalid key');
  const pubkey=secpPubkeyHex(raw),h=await sha(unhex(pubkey));
- return {secret:raw,pubkey,node_id:'node-'+h.slice(0,12),fingerprint:'NODE-'+h.slice(0,16).toUpperCase().match(/.{1,4}/g).join('-')};
+ const uncomp=_uncompressedHex(raw),h160=toHex(ripemd160(unhex(uncomp))),fp=h160.slice(0,12).toUpperCase();
+ const btc=await _base58check(new Uint8Array([0,...ripemd160(await digest(unhex(pubkey)))]));
+ return {secret:raw,pubkey,node_id:'node-'+h.slice(0,12),fingerprint:'NODE-'+h.slice(0,16).toUpperCase().match(/.{1,4}/g).join('-'),jn1_id:'jn1'+h160,ceti_fingerprint:'CETI-'+fp.slice(0,4)+'-'+fp.slice(4,8)+'-'+fp.slice(8,12),btc_address:btc,public_uncompressed:uncomp};
 }
+/* One cassette, every chamber: JSON cassette, raw 32-byte secret, or hex. */
+export async function identityFromCassette(input){
+ let bytes=null;
+ if(input instanceof ArrayBuffer)bytes=new Uint8Array(input);
+ else if(ArrayBuffer.isView(input))bytes=new Uint8Array(input.buffer,input.byteOffset,input.byteLength);
+ if(bytes&&bytes.length===32)return identity(bytes.slice());
+ const text=(bytes?new TextDecoder().decode(bytes):String(input)).trim();
+ if(/^[0-9a-fA-F]{64}$/.test(text))return identity(unhex(text));
+ let d;try{d=JSON.parse(text)}catch{throw Error('identity.dat: not a cassette')}
+ if(!d||typeof d.secret!=='string')throw Error('identity.dat: missing secret');
+ const id=await identity(unhex(d.secret));
+ if(d.node_id&&d.node_id!==id.jn1_id)throw Error('identity.dat: node_id does not match secret');
+ if(d.hive_id&&d.hive_id!==id.node_id)throw Error('identity.dat: hive_id does not match secret');
+ if(d.public&&d.public!==id.public_uncompressed)throw Error('identity.dat: public key does not match secret');
+ return id;
+}
+export function cassetteDict(id){return{scheme:'ECDSA-SHA256d-DER-secp256k1',secret:toHex(id.secret),public:id.public_uncompressed,node_id:id.jn1_id,prefix:'CETI',fingerprint:id.ceti_fingerprint,hive_id:id.node_id,hive_fingerprint:id.fingerprint}}
 export async function verifyLedger(events,id){
  let prev='0'.repeat(64);if(!Array.isArray(events))return false;
  for(let i=0;i<events.length;i++){const {signature,event_hash,...body}=events[i];if(body.index!==i||body.node_id!==id.node_id||body.prev_hash!==prev||!await secpVerifyDigest(id.pubkey,await double(enc.encode(canonical(body))),signature)||toHex(await double(enc.encode(canonical({...body,signature}))))!==event_hash)return false;prev=event_hash}return true;
