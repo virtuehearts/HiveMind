@@ -96,7 +96,9 @@ def identity_info(data_dir: str):
     NODE fingerprint, and compressed public key. No secret, ever."""
     ident = _identity(data_dir)
     return {"node_id": ident.node_id, "fingerprint": ident.fingerprint,
-            "pubkey": ident.public_hex()}
+            "pubkey": ident.public_hex(), "jn1_id": ident.jn1_id,
+            "ceti_fingerprint": ident.ceti_fingerprint,
+            "btc_address": ident.btc_address}
 
 
 def signing_probe(data_dir: str) -> bool:
