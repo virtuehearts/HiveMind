@@ -165,7 +165,7 @@ export class EmuBuildJobManager {
   }
 
   private async embedChunks(manifest: UploadChunkArtifacts, emuFolder: string) {
-    const rows: Array<{ id: string; text: string; source: string; approxTokens: number; embedding: number[] }> = [];
+    const rows: Array<{ id: string; text: string; source: string; approxTokens: number; vector: number[] }> = [];
     const noteSections: string[] = [];
     const sourceUrls = new Set<string>();
     let totalTokens = 0;
@@ -187,7 +187,7 @@ export class EmuBuildJobManager {
         text,
         source: chunk.url,
         approxTokens,
-        embedding: vector
+        vector: vector
       });
 
       totalTokens += approxTokens;
@@ -210,7 +210,7 @@ export class EmuBuildJobManager {
     emuFolder: string;
     emuFolderName: string;
     lancePath: string;
-    rows: Array<{ id: string; text: string; source: string; approxTokens: number; embedding: number[] }>;
+    rows: Array<{ id: string; text: string; source: string; approxTokens: number; vector: number[] }>;
     totalTokens: number;
     totalBytes: number;
     manifest: UploadChunkArtifacts;

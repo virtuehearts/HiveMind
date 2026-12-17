@@ -70,6 +70,7 @@ export class EmuMemoryLayer {
   private userBlocks: MemoryBlock[] = [];
   private emuBlocks: MemoryBlock[] = [];
   private emuMounts: EmuMount[] = [];
+  private sessionMounts = new Map<string, Set<string>>();
   private index: MemoryIndex = { byIntent: {}, byTag: {} };
   private hiddenBlockIds = new Set<string>();
   private metadataOverrides: Record<string, MetadataOverride> = {};
@@ -231,22 +232,38 @@ export class EmuMemoryLayer {
     return block;
   }
 
+  getSessionMounts(sessionId: string): EmuMount[] {
+    const selected = this.sessionMounts.get(sessionId);
+    return this.listEmuMounts().filter(mount => !selected || selected.has(mount.id));
+  }
+
+  setSessionMount(sessionId: string, id: string, mounted: boolean): EmuMount[] {
+    if (!this.emuMounts.some(mount => mount.id === id)) throw new Error('Unknown EMU');
+    if (!this.sessionMounts.has(sessionId) && this.sessionMounts.size >= 1000) throw new Error('Session limit reached');
+    const selected = this.sessionMounts.get(sessionId) || new Set(this.emuMounts.map(mount => mount.id));
+    if (mounted) selected.add(id); else selected.delete(id);
+    this.sessionMounts.set(sessionId, selected);
+    return this.getSessionMounts(sessionId);
+  }
+
   findRelevantBlocks(
     query: string,
-    options?: { intents?: string[]; tags?: string[]; limit?: number }
+    options?: { intents?: string[]; tags?: string[]; limit?: number; sessionId?: string; publicOnly?: boolean }
   ): MemoryBlock[] {
     const tokens = this.tokenize(query);
     const tagSet = new Set((options?.tags || []).map((tag) => tag.toLowerCase()));
     const intentSet = new Set((options?.intents || []).map((intent) => intent.toLowerCase()));
 
+    const allowed = options?.sessionId ? new Set(this.getSessionMounts(options.sessionId).map(m => `emu:${m.id}`)) : null;
     const scored = this.getAllBlocks()
+      .filter(block => (!options?.publicOnly || block.isPrivate === false) && (!allowed || !block.source.startsWith('emu:') || allowed.has(block.source)))
       .map((block) => {
         const blockTags = block.tags.map((tag) => tag.toLowerCase());
         const tagMatches = blockTags.filter((tag) => tokens.has(tag) || tagSet.has(tag)).length;
         const intentBoost = intentSet.size && intentSet.has(block.intent.toLowerCase()) ? 2 : 0;
 
         const contentMatches = Array.from(tokens).filter((token) => block.content.toLowerCase().includes(token)).length;
-        const score = intentBoost + tagMatches * 1.5 + contentMatches * 0.5 + block.score;
+        const score = tagMatches + contentMatches > 0 ? intentBoost + tagMatches * 1.5 + contentMatches * 0.5 + block.score : 0;
 
         return { block, score };
       })
@@ -480,7 +497,9 @@ export class EmuMemoryLayer {
       const meta = this.readMetadata(emuPath);
       const chunking = this.parseChunkingConfig(path.join(emuPath, 'config.yaml'));
       const notesPath = meta.notesPath || 'notes.md';
-      const notesFile = path.join(emuPath, notesPath);
+      const notesFile = path.resolve(emuPath, notesPath);
+      if (!notesFile.startsWith(path.resolve(emuPath) + path.sep)) continue;
+      if (fs.existsSync(notesFile) && !fs.realpathSync(notesFile).startsWith(fs.realpathSync(emuPath) + path.sep)) continue;
 
       if (!fs.existsSync(notesFile)) {
         console.warn(`EMU ${entry.name} is missing ${notesPath}; skipping.`);
@@ -509,6 +528,7 @@ export class EmuMemoryLayer {
           tags: Array.from(new Set([...classification.tags, ...tags])),
           labels,
           source: `emu:${emuId}`,
+          isPrivate: true,
           createdAt: timestamp,
           updatedAt: timestamp,
           summary: classification.summary,
@@ -554,8 +574,8 @@ export class EmuMemoryLayer {
       const sizeMatch = raw.match(/chunking:\s*[\r\n]+\s*size:\s*(\d+)/i);
       const overlapMatch = raw.match(/overlap:\s*(\d+)/i);
       return {
-        chunkSize: sizeMatch ? Number(sizeMatch[1]) || defaults.chunkSize : defaults.chunkSize,
-        chunkOverlap: overlapMatch ? Number(overlapMatch[1]) || defaults.chunkOverlap : defaults.chunkOverlap
+        chunkSize: Math.min(8192, Math.max(32, Number(sizeMatch?.[1]) || defaults.chunkSize)),
+        chunkOverlap: Math.min(Math.max(0, (Number(sizeMatch?.[1]) || defaults.chunkSize) - 1), Math.min(8191, Number(overlapMatch?.[1] ?? defaults.chunkOverlap)))
       };
     } catch (error) {
       console.warn('Failed to parse EMU chunking config; using defaults.', error);
@@ -584,7 +604,7 @@ export class EmuMemoryLayer {
         const end = Math.min(text.length, start + config.chunkSize);
         chunks.push(text.slice(start, end));
         if (end === text.length) break;
-        start = end - config.chunkOverlap;
+        start = Math.max(start + 1, end - config.chunkOverlap);
       }
     }
 

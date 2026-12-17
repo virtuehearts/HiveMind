@@ -220,6 +220,6 @@ if (fs.existsSync(webRoot)) {
   });
 }
 
-app.listen(config.port, () => {
+app.listen(config.port, process.env.HIVEMIND_BIND_HOST || '127.0.0.1', () => {
   console.log(`HiveMind backend listening on port ${config.port}`);
 });

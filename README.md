@@ -1,4 +1,6 @@
-# 🐝 HiveMind Protocol  
+# 🐝 HiveMind Protocol
+
+> Darknet.ca Labs sovereign-memory checkpoint: see [implementation status, limits and proof-of-work plan](docs/labs-proof-of-work.md). Claims below describe the original design targets; this checkpoint does not establish the stated throughput or token savings.  
 ### **A Local-First, Privacy-Preserving Architecture for Agentic RAG**  
 by **Virtue_hearts** (Darknet.ca Labs)
 
