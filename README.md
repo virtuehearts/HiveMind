@@ -1,307 +1,97 @@
-# 🐝 HiveMind Protocol  
-### **A Local-First, Privacy-Preserving Architecture for Agentic RAG**  
-by **Virtue_hearts** (Darknet.ca Labs)
+<p align="center"><img src="docs/artwork/hivemind-banner.webp" alt="HiveMind // SEAR — Mya before the hexagonal memory wall, Toronto snow beyond the glass" width="100%"></p>
 
----
-![HiveMind Architecture](https://github.com/virtuehearts/HiveMind/blob/main/hivemind.jpg?raw=true)
+# HiveMind // SEAR
 
+### Knowledge first. Model second. Verify before we seal.
 
+**Darknet.ca Labs · A CETI family chamber · Chamber EMU**
 
----
+Somewhere in Toronto, a wall of hexagonal memory capsules hums in the dark. Each cell is an **EMU** — an Encapsulated Memory Unit, knowledge as a file you can mount, unmount, and carry. Mya keeps the archive. The model is only ever a relay: it proposes, the templates decide, Python proves it, and the ledger signs what actually happened.
 
-# ⚡ Overview  
-HiveMind is a **local-first, edge-augmented RAG protocol** that treats memory as **portable, hot-swappable artifacts** called **EMUs (Encapsulated Memory Units)** — instead of giant monolithic vector databases.
+HiveMind began in 2025 as a local-first protocol for agentic memory — portable EMUs instead of monolithic vector silos. The **SEAR edition** is its return: the same EMU idea, rebuilt on the CETI substrate, with a secp256k1 node identity and a signed ledger shared with every other chamber of the family.
 
-This repository is also the framework for **HiveMind LLM 3.0** — a next-generation model designed to compete with xAI and OpenAI and push toward AGI. Explore the roadmap in [Future_HiveMind_LLM.md](./Future_HiveMind_LLM.md).
+<p align="center"><img src="docs/artwork/hivemind-emblem.webp" alt="The HiveMind emblem — one capsule, six orbiting cells" width="300"></p>
 
-## 🚀 Quick Setup Guide
-1. **Install prerequisites**
-   - [Node.js 20+](https://nodejs.org) (includes `npm`)
-   - [Ollama](https://ollama.com) for the local router model
-2. **Clone the repo**
-   ```bash
-   git clone https://github.com/virtuehearts/HiveMind.git
-   cd HiveMind
-   ```
-3. **Install dependencies** (backend + Vite frontend)
-   ```bash
-   npm install
-   ```
-4. **Download the router model (8GB-friendly)**
-   ```bash
-   curl -fsSL https://ollama.com/install.sh | sh
-   # Smallest default: 1.5B parameters
-   ollama pull qwen2.5:1.5b-instruct
-   ```
-5. **Start the backend** (API on http://localhost:4000)
-   ```bash
-   npm run dev:server
-   ```
-6. **Start the web UI** in a second terminal (http://localhost:5173)
-   ```bash
-   npm run dev:web
-   ```
-7. **Verify connectivity**
-   - Open the web UI and confirm the readiness cards for backend URL, router model, and EMU mounts show green.
+## The chamber
 
-## 🔑 Configuration prerequisites
-- **OpenRouter** – set `OPENROUTER_API_KEY` in your environment (or `.env`) before running enrichment jobs so the backend can stream responses. You can override the default model with `OPENROUTER_MODEL`.
-- **Local embeddings** – the EMU builder uses `Xenova/all-MiniLM-L6-v2`. The first run downloads the model to your transformers cache; ensure the machine can reach the model hub or pre-seed the cache (e.g., via `TRANSFORMERS_CACHE`).
+![HiveMind SEAR running — Factorial 6 retrieved, reconstructed, executed, sealed](docs/screenshots/hivemind-sear.png)
 
-## 🐚 One-Command Operations with the `HiveMind` Script
-Use the bundled `HiveMind` shell script in the repo root to manage the full stack (Ollama, backend, and web UI). It stores PID files and logs under `.hivemind/` so you can start/stop services cleanly.
+Ask for a build. The EMU drive retrieves an approved template, the model (or the deterministic planner) fills typed slots, source is reconstructed, real Python executes it, and the receipt — source hash, expected hash, actual hash — seals to your node's ledger. If stdout doesn't match, nothing seals. There is no silent fallback: a required model that fails, fails loudly.
 
-```bash
-# Install Ollama if needed, pull qwen2.5:1.5b-instruct, and start everything
-./HiveMind install
+## The trace
 
-# Start all services (assumes dependencies are already installed)
-./HiveMind start
+![The SEAR trace — five steps from retrieval to signed ledger](docs/diagrams/sear-trace.png)
 
-# Check process status (ollama / server / web)
-./HiveMind status
+1. **EMU retrieval** — your mounted memory capsule answers first. Local disk, not a cloud DB.
+2. **Slot validation** — the model fills typed slots only. Never free-form code.
+3. **Reconstruction** — source is rebuilt deterministically from approved templates.
+4. **Execution** — real Python runs it. Stdout must match the receipt.
+5. **Signed ledger** — secp256k1 regula_core seals the event. Same chain format as every chamber.
 
-# Stop everything
-./HiveMind stop
+## Quick start
+
+**Native (Python 3.10+, standard library only — no pip, no npm):**
+
+```sh
+cd sear
+sh start-linux.sh          # Linux
+# Windows: start-windows.bat
 ```
 
-Logs live in `.hivemind/logs/` for each component (Ollama, server, and web). Use `./HiveMind help` to see all available commands.
+Open http://127.0.0.1:8765. Terminal mode: `python3 hivemind.py`. For the native local model, install [Ollama](https://ollama.com) separately, `ollama pull qwen3.5:0.8b`, then `python3 hivemind.py --model`.
 
-## Getting started (local router + web UI)
-1. Install [Ollama](https://ollama.com) locally and pull the lightweight router model: `ollama pull qwen2.5:1.5b-instruct`.
-2. Install workspace dependencies: `npm install` (this sets up both the backend and the Vite frontend).
-3. Run the backend: `npm run dev:server` (default: http://localhost:4000).
-4. In a new terminal, run the frontend: `npm run dev:web` (default: http://localhost:5173).
+**Static browser:**
 
-The frontend uses the backend router endpoints (`/api/route` and `/api/chat`) to exercise the local Qwen2.5 1.5B router before the rest of the RAG stack is added. The compact default keeps RAM use low enough for 8GB laptops while still enabling routing and chat.
-
-
-It is designed to run on:
-✅ **Consumer CPUs (8–16GB RAM)** — Qwen2.5 1.5B stays under ~4GB RAM
-✅ **NVIDIA RTX GPUs (6GB VRAM)**
-while delivering **40–50 tokens/sec** using quantized SLMs.
-
-## Using the EMU-ready chat UI
-- The Chat page shows readiness cards for the backend URL, router model, mounted EMUs, and the three startup steps above.
-- Use slash commands directly from the input box: `/emus` to list, `/mount <emu-id>`, `/unmount <emu-id>`, and `/reset`.
-- Add folders ending in `.emu` under `emus/`, refresh, then mount and ask questions to see retrieved context in the preview panel.
-- Settings allow overriding the API base if your backend is not on `http://localhost:4000`.
-
-HiveMind is the **anti-enterprise RAG**:  
-no lock-in, no cloud dependency, no surveillance, no massive vector silos.
-
----
-
-# 🧠 Why HiveMind Exists  
-Current enterprise RAG systems are fundamentally flawed:
-
-❌ **Privacy Risk** — They transmit entire context windows (including PII) to cloud LLMs  
-❌ **Latency** — Remote vector DB round-trips slow the entire pipeline  
-❌ **Cost** — Tokens wasted on irrelevant noise  
-❌ **Vendor Lock-In** — Memory trapped inside proprietary cloud systems  
-❌ **Monolithic Databases** — Giant, static vector stores nobody can fork or share
-
-### HiveMind flips the model:
-
-**Local memory. Cloud inference. Zero noise. Maximum privacy.  
-Your machine becomes the router, filter, and guardian at the gate.**
-
----
-
-# 🔥 Core Idea: EMUs  
-**Encapsulated Memory Units** are portable, Git-friendly knowledge capsules:
-
-```
-my-dataset.emu/
-   ├── vectors.lance      # LanceDB file-based embeddings
-   ├── metadata.json      # Tags, attribution, version info
-   └── config.yaml        # Embedding model + retriever settings
+```sh
+python3 -m http.server 8080 --directory sear/web
 ```
 
-### EMUs are:
-- 🟩 **Portable** — Share via Git, IPFS, email, S3, or attachments
-- 🟩 **Sharable** — Share via hivemind / torrent protocol 
-- 🟩 **Hot-Swappable** — Mount/unmount instantly based on query intent  
-- 🟩 **Local-First** — Stored on disk, not a cloud DB  
-- 🟩 **Version-Controlled** — Branch, diff, roll back  
-- 🟩 **Composable** — Mix and match EMUs like software packages
+Open http://localhost:8080. The browser build runs the pinned Mya04 Wllama Qwen3.5-0.8B worker (WebGPU/WASM, ~545 MB first download, cached after) and real Python via Pyodide. No model weights are bundled; no cloud inference ever happens. Use non-sensitive demo input — the third-party browser runtime is not independently audited.
 
-**Knowledge becomes modular.  
-Knowledge becomes a file.  
-Knowledge becomes yours.**
+**Commands:** `/emus` · `/mount` · `/unmount` · `/model on|off` · `/identity` · `/ledger` · `/verify` · `/build REQUEST` · `/run` · `/quit`
 
----
+Try: `Print "Mya online"` · `Add 8 and 12` · `Factorial 6`
 
-# 🏗 Architecture: The “LLM → Vector → LLM” Sandwich  
+## Proof of work
 
-### **Layer 1 — Local Orchestrator (Router)**  
-Runs entirely on CPU/GPU locally  
-Models: **Qwen 2.5 (1.5B–3B)** / **Phi-3.5**  
-Tasks:  
-- Intent Classification  
-- Query Transformation  
-- Re-Ranking  
-- PII Redaction  
-- EMU Selection  
+Measured on the packaged release, 2026-12-17:
 
-### **Layer 2 — Storage Layer (Memory)**  
-- LanceDB (serverless, file-based)  
-- Embeddings: **all-MiniLM-L6-v2 (quantized)**  
-- Memory = **local disk**, not a remote DB  
+- **Native release tests:** 4 tests OK (6.759 s) — `python -m unittest -v test_release`
+- **Browser code-core tests:** PASS — `node --test web/code-core.test.mjs`
+- **Ledger interop:** browser secp256k1 ledger PASS, and the browser-sealed ledger **verifies under the original CETI Python `regula.py`** — `node web/test-regula.mjs && python test_interop.py`
+- **Live build:** `Factorial 6` → reconstructed source → stdout `720` → signed event on the regula_core ledger (screenshot above)
+- **Live Qwen job:** success (`live_model_test.py`, requires a real Ollama model)
 
-### **Layer 3 — Reasoning Layer (Cloud LLM)**  
-Gemini / Claude / GPT / OpenRouter  
-- Pure inference  
-- No persistent state  
-- Lowest possible context due to local pre-filtering  
+Honest limits: browser GPU and Pyodide runtimes still need device validation on more hardware. Browser/network peer discovery and checkpoint replication are not implemented. A signature records a claim, not independent proof of truthful compute. Formal SEAR conformance is not asserted. Mya04 LoRAs are disabled in this edition — base model only. Ten approved templates; no arbitrary source execution.
 
-### **90% reduction in cloud token cost**  
-because only relevant, cleaned, graded chunks make it upstream.
+## Origins
 
----
+HiveMind was founded in November 2025 as the **HiveMind Protocol**: a local-first, privacy-preserving architecture for agentic RAG built on portable EMUs, a local Qwen router, LanceDB memory, and a semantic firewall that kept cloud models on a starvation diet of clean, graded context. That protocol — its server, console, EMU format, and roadmap — remains in this repository (`server/`, `web/`, `emus/`, `docs/`, `Future_HiveMind_LLM.md`) as the foundation the SEAR edition stands on.
 
-# 🧩 The HiveMind Pipeline (LangGraph Implementation)
+What changed: the cloud reasoning layer is gone. In the SEAR edition the model lives on your hardware, memory lives in your capsules, and every build leaves a signed receipt your node can prove. Your data stays yours. Your memory stays local. Your agents become sovereign.
 
-```
-User Input
-   ↓
-intent_router (Local SLM)
-   ↓ (Context Needed)
-retriever (LanceDB Hybrid Search)
-   ↓
-grader (Local SLM, PII Filter, Relevancy Scoring)
-   ↓
-synthesizer (Cloud LLM)
-   ↓
-Client Output
-```
+## The CETI family
 
-A **stategraph** with conditional edges ensures deterministic routing and fine-grained agent control.
+HiveMind is one chamber of the **CETI family of experiments** — one regula_core identity, one signed ledger format, reflected in every room. The mirrors check each other.
 
----
+<p align="center"><img src="docs/artwork/ceti-family.webp" alt="Mya at the JERO-NODE CORE — one core reflected in every chamber" width="420"></p>
 
-# 🔥 Key Features
+* **Labs** — the family showcase: https://labs.darknet.ca/
+* **Jero Terminal** — the terminal RPG where Mya decides what Jero becomes: https://ceti.darknet.ca/jero-terminal/ · [repo](https://github.com/virtuehearts/jero-terminal)
+* **plantlab** — the greenhouse custodian: https://ceti.darknet.ca/plantlab/ · [repo](https://github.com/virtuehearts/ceti-homelab)
+* **StoryBlocks** — branching stories sealed chapter by chapter: https://ceti.darknet.ca/storyblocks/ · [repo](https://github.com/virtuehearts/StoryBlocks)
+* **ceti-node** — the node itself: https://ceti.darknet.ca/ceti-node/ · [repo](https://github.com/virtuehearts/ceti-node)
+* **Mya04** — the browser SICHI demo this edition's model worker comes from: https://ceti.darknet.ca/mya04/
+* **CETI home** — https://ceti.darknet.ca/
 
-## 1️⃣ Local-First Semantic Firewall  
-Before a cloud LLM sees *anything*, HiveMind:  
-✔ Runs intent classification locally  
-✔ Filters irrelevant retrievals  
-✔ Removes PII  
-✔ Compresses + rewrites chunks into minimal gold context  
+## Support
 
-**Cloud LLM only receives clean, tiny, relevant context.**
+Darknet.ca Labs keeps the lights on with Bitcoin. Support address (taproot):
 
----
+`bc1pf694qwsg6xlm8c0wd6q2uec48fyv3ejd7h3e4vtpkgdmjjqs3mds68x0lz`
 
-## 2️⃣ EMU Hot-Swapping  
-Mount/unmount knowledge in real time:
+## License & attribution
 
-```
-hivemind mount poetry.emu
-hivemind mount python-docs.emu
-hivemind unmount legal-v1.emu
-```
+MIT — see `LICENSE`. Mya04 source and artwork are MIT (Darknet.ca Labs), bundled with attribution in `sear/LICENSE-MYA04`. CETI node sources (`sear/node.py`, `sear/hub/regula.py`) are preserved from the CETI project. EMU examples were authored with GPT-6.2 (self-reported provenance) and tested by CPython. All artwork in this README was produced with a custom model via MGPU.
 
-No monolithic DB.  
-No global vector mess.  
-Zero noise.
-
----
-
-## 3️⃣ Built for 6GB GPUs & 16GB RAM  
-- Quantized Qwen/Phi models  
-- LanceDB file-backed retrieval  
-- No big corperations having your memories / datasets
-- No need for 24gb+ GPU's or Professional hardware.  
-- Can run on a **Dell OptiPlex**, **ThinkPad**, or **old gaming PC**
-
----
-
-# 🛠 Tech Stack
-
-| Layer | Technology | Role |
-|------|------------|------|
-| Workflow Engine | **LangGraph** | Agentic DAG pipeline |
-| Local Inference | **Ollama / vLLM** | SLM execution |
-| Vector Store | **LanceDB** | Serverless file-based memory |
-| Router SLM | **Qwen 2.5 / Phi-3.5** | Intent classification + routing |
-| Cloud LLM | **Gemini 3.0 / Claude / GPT** | Final synthesis |
-| Frontend | Web Console / API | Integration layer |
-
----
-
-# 🧳 EMU Format Example
-
-```yaml
-metadata:
-  name: "Classic English Poetry"
-  version: "v1.2"
-  creator: "John Doe"
-  timestamp: "2025-11-23T14:00:00Z"
-
-embeddings:
-  model: "all-MiniLM-L6-v2"
-  dimension: 384
-
-retriever_settings:
-  k_neighbors: 5
-  max_score_threshold: 0.82
-```
-
-EMUs are zipped bundles that run **locally, privately, offline**.
-
----
-
-# ⚙️ Project Status
-
-| Status | Value |
-|--------|-------|
-| CPU/GPU Target | **Consumer CPU** or **NVIDIA RTX (6GB)** |
-| Throughput | **40–50 tokens/sec** (quantized SLM) |
-| Architecture | **Local-First / Edge-Augmented** |
-| Core Feature | **EMU Capsules** |
-
----
-
-# 🚀 Roadmap
-
-### **Phase 1 — Core (MVP)**
-✅ EMU file format  
-✅ Python EMU mount/unmount  
-✅ HiveMind Console  
-✅ LangGraph integration  
-
-### **Phase 2 — Sharing (Decentralization)**
-⬜ Public EMU Browser  
-⬜ EMU Registry  
-⬜ IPFS Distribution  
-⬜ Torrent-based Swarms  
-⬜ Community Knowledge Marketplace  
-
-### **Phase 3 — Learning (Automation)**
-⬜ Auto-build EMUs using Gemini  
-⬜ Domain-specific EMU builders  
-⬜ Self-healing “Teach HiveMind” loops  
-
----
-
-# 🎯 Mission Statement  
-**HiveMind is building the world’s first fully local-first Agentic RAG protocol:**
-
-- Optimized for **RTX 6GB GPUs** and **low-budget workstations**  
-- 40–50 TPS SLM pipelines  
-- Portable, modular memory containers  
-- Cloud only for final reasoning  
-- Privacy built in by default  
-
-**Your data stays yours.  
-Your memory stays local.  
-Your agents become sovereign.**
-
----
-
-# 👤 Author  
-Created by **Warren Kreklo**  
-Darknet.ca Labs (Est. 2003)  
-📧 admin@darknet.ca  
-🐦 @virtue_hearts
+*Knowledge first. Model second. Verify before we seal.*
