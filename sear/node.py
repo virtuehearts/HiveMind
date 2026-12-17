@@ -229,7 +229,32 @@ def verify_signature(pubkey_hex, payload, signature_hex):
 
 
 # --- identity ----------------------------------------------------------------
+def _uncompressed_pubkey(secret):
+    x, y = _mul(int.from_bytes(secret, "big"))
+    return b"\x04" + x.to_bytes(32, "big") + y.to_bytes(32, "big")
+
+
+def _base58check(payload):
+    alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    full = payload + sha256d(payload)[:4]
+    n = int.from_bytes(full, "big")
+    out = ""
+    while n > 0:
+        n, r = divmod(n, 58)
+        out = alphabet[r] + out
+    zeros = len(full) - len(full.lstrip(b"\x00"))
+    return "1" * zeros + out
+
+
 class Identity:
+    """One secp256k1 key, every chamber's name for it.
+
+    node_id/fingerprint: the ceti-node naming (sha256 of compressed pubkey).
+    jn1_id/ceti_fingerprint/btc_address: the JS chambers' naming
+    (RIPEMD160 of the uncompressed pubkey, CETI fingerprint, P2PKH).
+    Same secret, same keypair — the cassette loads everywhere.
+    """
+
     def __init__(self, secret):
         self.secret = secret
         self.pubkey = compressed_pubkey(secret)
@@ -238,9 +263,62 @@ class Identity:
         self.fingerprint = "NODE-" + "-".join(
             h[i:i + 4] for i in range(0, 16, 4)).upper()
         self.node_id = "node-" + h[:12]
+        uncomp = _uncompressed_pubkey(secret)
+        h160 = hashlib.new("ripemd160", uncomp).hexdigest()
+        self.jn1_id = "jn1" + h160
+        fp = h160[:12].upper()
+        self.ceti_fingerprint = f"CETI-{fp[:4]}-{fp[4:8]}-{fp[8:12]}"
+        self.btc_address = _base58check(
+            b"\x00" + hashlib.new(
+                "ripemd160", hashlib.sha256(self.pubkey).digest()).digest())
 
     def public_hex(self):
         return self.pubkey.hex()
+
+    def cassette_dict(self):
+        """The identity.dat cassette in the JS chambers' JSON format."""
+        return {"scheme": "ECDSA-SHA256d-DER-secp256k1",
+                "secret": self.secret.hex(),
+                "public": _uncompressed_pubkey(self.secret).hex(),
+                "node_id": self.jn1_id, "prefix": "CETI",
+                "fingerprint": self.ceti_fingerprint,
+                "hive_id": self.node_id,
+                "hive_fingerprint": self.fingerprint}
+
+
+def _secret_from_cassette(raw):
+    """Accept every cassette encoding: raw 32-byte secret, 64-char hex
+    text, or the JS chambers' JSON cassette. Returns the 32-byte secret."""
+    if len(raw) == 32:
+        return raw
+    try:
+        text = raw.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        text = ""
+    if len(text) == 64:
+        try:
+            return bytes.fromhex(text)
+        except ValueError:
+            pass
+    try:
+        d = json.loads(text)
+    except (ValueError, TypeError):
+        d = None
+    if isinstance(d, dict) and isinstance(d.get("secret"), str):
+        secret = bytes.fromhex(d["secret"])
+        if len(secret) != 32:
+            raise ValueError("identity.dat: secret must be 32 bytes")
+        ident = Identity(secret)
+        if d.get("node_id") and d["node_id"] != ident.jn1_id:
+            raise ValueError("identity.dat: node_id does not match secret")
+        if d.get("hive_id") and d["hive_id"] != ident.node_id:
+            raise ValueError("identity.dat: hive_id does not match secret")
+        if d.get("public") and d["public"] != _uncompressed_pubkey(secret).hex():
+            raise ValueError("identity.dat: public key does not match secret")
+        return secret
+    raise ValueError("identity.dat is not a cassette (expected raw 32-byte "
+                     "secret, hex secret, or JSON cassette); back it up "
+                     "and delete it to regenerate")
 
 
 def load_or_create_identity(data_dir):
@@ -249,11 +327,8 @@ def load_or_create_identity(data_dir):
     path = os.path.join(data_dir, "identity.dat")
     if os.path.exists(path):
         with open(path, "rb") as f:
-            secret = f.read()
-        if len(secret) != 32:
-            raise ValueError("identity.dat is not a 32-byte secret; "
-                             "back it up and delete it to regenerate")
-        return Identity(secret), True
+            raw = f.read()
+        return Identity(_secret_from_cassette(raw)), True
     secret = secrets.token_bytes(32)
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
