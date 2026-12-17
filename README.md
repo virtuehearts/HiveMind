@@ -311,3 +311,7 @@ Darknet.ca Labs (Est. 2003)
 ## Labs public demo
 
 The [standalone demo](demo/) adds browser-local Qwen WebGPU, mountable synthetic knowledge capsules, evidence retrieval, signed receipts and an independent pinned-key verifier. See [deployment and limitations](demo/README.md). No public backend required. Dependency audit findings and real runtime testing remain release gates.
+
+## SEAR code laboratory
+
+Open `demo/code-lab.html` via the static demo server. The portable `demo/disks/basic-python.emu.json` includes four source templates, example parameters and expected stdout. The local controller retrieves and renders approved templates; optional Qwen proposes validated parameter values only. Execute through the isolated browser Python worker (Pyodide download required) and compare stdout before signing a result receipt. Real CPython template tests run in CI. Native EMU notes are in `emus/basic-python.emu/`; desktop chat does not execute code. This is a bounded SEAR-inspired implementation, not certification against a formal protocol spec.

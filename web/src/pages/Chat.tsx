@@ -182,7 +182,7 @@ const ChatPage = () => {
     let assistantIndex = messages.length + 1;
 
     setMessages((prev) => {
-      const next = [...prev, userMessage, { role: 'assistant', content: '' }];
+      const next: Message[] = [...prev, userMessage, { role: 'assistant', content: '' }];
       assistantIndex = next.length - 1;
       return next;
     });

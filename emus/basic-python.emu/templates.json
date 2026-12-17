@@ -1,0 +1,126 @@
+{
+  "schema": "darknet.hivemind.code-emu.v1",
+  "id": "basic-python",
+  "version": "1.0.0",
+  "language": "python",
+  "runtime": "Python 3",
+  "license": "MIT",
+  "description": "Auditable, bounded Python starter templates for SEAR.",
+  "templates": [
+    {
+      "id": "hello",
+      "title": "Hello world",
+      "keywords": [
+        "hello",
+        "world",
+        "print",
+        "message",
+        "display",
+        "output"
+      ],
+      "source": "print({{message}})\n",
+      "parameters": {
+        "message": {
+          "type": "string",
+          "default": "Hello, world!",
+          "maxLength": 160
+        }
+      },
+      "example": {
+        "parameters": {
+          "message": "Hello, world!"
+        },
+        "stdout": "Hello, world!\n"
+      }
+    },
+    {
+      "id": "greet",
+      "title": "Named greeting",
+      "keywords": [
+        "greet",
+        "greeting",
+        "name",
+        "welcome"
+      ],
+      "source": "name = {{name}}\nprint(f\"Hello, {name}!\")\n",
+      "parameters": {
+        "name": {
+          "type": "string",
+          "default": "Mya",
+          "maxLength": 80
+        }
+      },
+      "example": {
+        "parameters": {
+          "name": "Mya"
+        },
+        "stdout": "Hello, Mya!\n"
+      }
+    },
+    {
+      "id": "repeat",
+      "title": "Repeat a message",
+      "keywords": [
+        "repeat",
+        "loop",
+        "times",
+        "count",
+        "for"
+      ],
+      "source": "for _ in range({{count}}):\n    print({{message}})\n",
+      "parameters": {
+        "message": {
+          "type": "string",
+          "default": "Hello, world!",
+          "maxLength": 160
+        },
+        "count": {
+          "type": "integer",
+          "default": 3,
+          "min": 1,
+          "max": 20
+        }
+      },
+      "example": {
+        "parameters": {
+          "message": "Hello, world!",
+          "count": 3
+        },
+        "stdout": "Hello, world!\nHello, world!\nHello, world!\n"
+      }
+    },
+    {
+      "id": "add",
+      "title": "Add two integers",
+      "keywords": [
+        "add",
+        "sum",
+        "plus",
+        "calculate",
+        "addition"
+      ],
+      "source": "a = {{a}}\nb = {{b}}\nprint(a + b)\n",
+      "parameters": {
+        "a": {
+          "type": "integer",
+          "default": 2,
+          "min": -1000000,
+          "max": 1000000
+        },
+        "b": {
+          "type": "integer",
+          "default": 3,
+          "min": -1000000,
+          "max": 1000000
+        }
+      },
+      "example": {
+        "parameters": {
+          "a": 2,
+          "b": 3
+        },
+        "stdout": "5\n"
+      }
+    }
+  ]
+}

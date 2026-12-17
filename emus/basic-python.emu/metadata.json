@@ -1,0 +1,13 @@
+{
+  "id": "basic-python",
+  "name": "Basic Python / SEAR",
+  "description": "Auditable, bounded Python starter templates for SEAR.",
+  "tags": [
+    "python",
+    "code",
+    "sear",
+    "templates"
+  ],
+  "notesPath": "notes.md",
+  "version": "1.0.0"
+}
