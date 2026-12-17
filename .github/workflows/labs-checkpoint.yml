@@ -1,0 +1,36 @@
+name: HiveMind checkpoint
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm --workspace server test
+  standalone-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate demo syntax
+        run: |
+          python3 -c "from pathlib import Path; s=Path('demo/index.html').read_text(); Path('/tmp/hive-demo.mjs').write_text(s.split('<script type=\"module\">')[1].split('</script>')[0])"
+          node --check /tmp/hive-demo.mjs
+          node --check demo/verify-receipt.mjs
+          node --check demo/code-core.mjs
+          node --check demo/python-worker.js
+          python3 -c "from pathlib import Path; s=Path('demo/code-lab.html').read_text(); Path('/tmp/hive-code.mjs').write_text(s.split('<script type=\"module\">')[1].split('</script>')[0])"
+          node --check /tmp/hive-code.mjs
+      - name: Execute real Python template tests
+        run: node --test demo/code-core.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hivemind-labs-static-demo
+          path: demo/

@@ -13,6 +13,9 @@ export interface ChatCompletion {
   latencyMs?: number;
   tokens?: number;
   contextUsed?: ConversationTurn[];
+  decision?: RouterDecision;
+  receipt?: {payload: {id:string}; signature:string; publicKey:string};
+  retrieval?: {mode:string; warnings:string[]};
 }
 
 export interface RemoteConnectionStatus {
@@ -216,7 +219,7 @@ export function resolveDefaultApiBase() {
     }
   }
 
-  return 'http://localhost:4000';
+  return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:4000';
 }
 
 const DEFAULT_API_BASE = resolveDefaultApiBase();
@@ -479,3 +482,6 @@ export async function downloadEmuBuild(id: string) {
 export function fetchEmuBuildMetadata(id: string): Promise<EmuBuildMetadata> {
   return getJson<EmuBuildMetadata>(`/api/emu/build/${id}/metadata`);
 }
+
+export function fetchSessionEmus(sessionId: string) { return getJson<EmuMount[]>(`/api/emus?sessionId=${encodeURIComponent(sessionId)}`); }
+export function setSessionEmu(sessionId: string,id:string,mounted:boolean) { return postJson<EmuMount[]>('/api/emus/session',{sessionId,id,mounted}); }

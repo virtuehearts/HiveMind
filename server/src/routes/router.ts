@@ -26,8 +26,12 @@ import {
   UploadChunkArtifacts,
   EmuBuildJob
 } from '../types';
-import pdfParse from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
+async function pdfParse(data:Buffer):Promise<{text:string}> { const parser = new PDFParse({data}); try { return await parser.getText(); } finally { await parser.destroy(); } }
 import { chatSystemPrompt } from '../services/prompts';
+import { retrieveHybrid } from '../services/hybridRetrieval';
+import { signWorkReceipt } from '../services/workReceipt';
+import { cloudPrompt } from '../services/semanticFirewall';
 
 const router = Router();
 const ollama = new OllamaClient();
@@ -135,8 +139,16 @@ router.get('/memory/blocks', (_req, res) => {
   res.json(memoryLayer.listBlocks());
 });
 
-router.get('/emus', (_req, res) => {
-  res.json(memoryLayer.listEmuMounts());
+router.get('/emus', (req, res) => {
+  const session = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+  res.json(session ? memoryLayer.getSessionMounts(session) : memoryLayer.listEmuMounts());
+});
+
+router.post('/emus/session', (req, res) => {
+  const { sessionId, id, mounted } = req.body || {};
+  if (typeof sessionId !== 'string' || sessionId.length > 128 || !sessionId || typeof id !== 'string' || typeof mounted !== 'boolean') return res.status(400).json({error:'Invalid mount request'});
+  try { res.json(memoryLayer.setSessionMount(sessionId, id, mounted)); }
+  catch { res.status(400).json({error:'Unknown EMU or session limit reached'}); }
 });
 
 router.post('/scrape', (req, res) => {
@@ -521,7 +533,7 @@ router.post('/emus/upload', emuUpload.single('file'), (req, res) => {
 
 router.post('/route', async (req, res) => {
   const body = req.body as RouterRequestBody;
-  if (!body?.message) {
+  if (typeof body?.message !== 'string' || !body.message.trim() || body.message.length > 12000) {
     return res.status(400).json({ error: 'Message is required' });
   }
 
@@ -544,7 +556,7 @@ router.post('/route', async (req, res) => {
 
 router.post('/chat', async (req, res) => {
   const body = req.body as RouterRequestBody & { transformedQuery?: string };
-  if (!body?.message) {
+  if (typeof body?.message !== 'string' || !body.message.trim() || body.message.length > 12000) {
     return res.status(400).json({ error: 'Message is required' });
   }
 
@@ -559,27 +571,28 @@ router.post('/chat', async (req, res) => {
       });
     }
 
-    const searchQuery = body.transformedQuery || body.message;
-    const relevantBlocks = memoryLayer.findRelevantBlocks(searchQuery, {
-      intents: body.intent ? [body.intent] : undefined,
-      tags: body.tags
-    });
+    const started = Date.now();
+    const decision = await ollama.route(body.message, ollama.getHistory(sessionId));
+    const searchQuery = decision.transformedQuery || body.message;
+    const result = decision.needsContext ? await retrieveHybrid(memoryLayer, searchQuery, sessionId, decision.tags) : {blocks: [], mode: 'none', warnings: []};
+    const relevantBlocks = result.blocks;
 
     const memoryContext = relevantBlocks
       .map((block) => {
         const tags = block.tags.slice(0, 4).join(', ');
-        return `- (${block.intent}) [${tags}] ${block.title}: ${block.summary}`;
+        return `- (${block.intent}) [${tags}] ${block.title}: ${block.content.slice(0, 1800)}`;
       })
       .join('\n');
 
     const completion = await ollama.chat(
       body.message,
       sessionId,
-      body.transformedQuery,
+      undefined,
       memoryContext,
       relevantBlocks
     );
-    res.json(completion);
+    const receipt = signWorkReceipt({ kind: 'hivemind.retrieval', model: completion.model, mode: result.mode, query: body.message, answer: completion.reply, sources: relevantBlocks.map(block => ({id:block.id, text:block.content})), latencyMs: Date.now() - started });
+    res.json({ ...completion, decision, receipt, retrieval: { mode: result.mode, warnings: result.warnings } });
   } catch (error) {
     console.error('Chat error', error);
     res.status(500).json({ error: 'Failed to complete chat' });
@@ -593,32 +606,15 @@ router.post('/chat/remote', async (req, res) => {
     model?: string;
   };
 
-  if (!body?.message) {
+  if (typeof body?.message !== 'string' || !body.message.trim() || body.message.length > 12000) {
     return res.status(400).json({ error: 'Message is required' });
   }
 
+  if (process.env.HIVEMIND_ALLOW_CLOUD_CHAT !== 'true') return res.status(403).json({error:'Cloud chat disabled; enable explicitly on this local node'});
+  // No local history, transformed query or memory is sent by this conservative policy.
+  const searchQuery = cloudPrompt(body.message);
   const sessionId = body.sessionId || 'default';
-
-  const searchQuery = body.transformedQuery || body.message;
-  const relevantBlocks = memoryLayer.findRelevantBlocks(searchQuery, {
-    intents: body.intent ? [body.intent] : undefined,
-    tags: body.tags
-  });
-
-  const memoryContext = relevantBlocks
-    .map((block) => {
-      const tags = block.tags.slice(0, 4).join(', ');
-      return `- (${block.intent}) [${tags}] ${block.title}: ${block.summary}`;
-    })
-    .join('\n');
-
-  const systemPrompt =
-    memoryContext.length > 0
-      ? `${chatSystemPrompt}\n\nLocal EMU memory blocks:\n${memoryContext}\nUse them when relevant.`
-      : chatSystemPrompt;
-
-  const history = ollama.getHistory(sessionId);
-  const messages = toOpenRouterMessages(systemPrompt, history, searchQuery);
+  const messages = toOpenRouterMessages(chatSystemPrompt, [], searchQuery);
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -633,10 +629,7 @@ router.post('/chat/remote', async (req, res) => {
     },
     { model: body.model, apiKey: body.apiKey });
 
-    ollama.appendToHistory(sessionId, [
-      { role: 'user', content: searchQuery },
-      { role: 'assistant', content: accumulated }
-    ]);
+    // Cloud replies are not automatically inserted into the private local session.
 
     res.end();
   } catch (error) {

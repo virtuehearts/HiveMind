@@ -1,0 +1,14 @@
+{
+  "id": "basic-python",
+  "name": "Basic Python / SEAR",
+  "description": "Ten reviewed starter templates with executable fixtures; no generated source required for supported requests.",
+  "tags": [
+    "python",
+    "code",
+    "sear",
+    "templates"
+  ],
+  "notesPath": "notes.md",
+  "version": "1.1.0",
+  "templateCount": 10
+}

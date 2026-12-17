@@ -1,4 +1,6 @@
-# 🐝 HiveMind Protocol  
+# 🐝 HiveMind Protocol
+
+> Darknet.ca Labs sovereign-memory checkpoint: see [implementation status, limits and proof-of-work plan](docs/labs-proof-of-work.md). Claims below describe the original design targets; this checkpoint does not establish the stated throughput or token savings.  
 ### **A Local-First, Privacy-Preserving Architecture for Agentic RAG**  
 by **Virtue_hearts** (Darknet.ca Labs)
 
@@ -305,3 +307,19 @@ Created by **Warren Kreklo**
 Darknet.ca Labs (Est. 2003)  
 📧 admin@darknet.ca  
 🐦 @virtue_hearts
+
+## Labs public demo
+
+The [standalone demo](demo/) adds browser-local Qwen WebGPU, mountable synthetic knowledge capsules, evidence retrieval, signed receipts and an independent pinned-key verifier. See [deployment and limitations](demo/README.md). No public backend required. Dependency audit findings and real runtime testing remain release gates.
+
+## SEAR code laboratory
+
+Open `demo/code-lab.html` via the static demo server. The portable `demo/disks/basic-python.emu.json` includes four source templates, example parameters and expected stdout. The local controller retrieves and renders approved templates; optional Qwen proposes validated parameter values only. Execute through the isolated browser Python worker (Pyodide download required) and compare stdout before signing a result receipt. Real CPython template tests run in CI. Native EMU notes are in `emus/basic-python.emu/`; desktop chat does not execute code. This is a bounded SEAR-inspired implementation, not certification against a formal protocol spec.
+
+### BASIC-PYTHON.EMU v1.1
+
+Ten fixed code templates authored with GPT-6.2 (self-reported attribution, not independent provider attestation). Each includes an executable example and expected stdout. 10 stored fixtures, 22 natural-language reconstruction cases, and 6 rejection/injection checks run using real CPython or deterministic validation, without calling an LLM. This demonstrates bounded reconstruction, not arbitrary program synthesis or a comparison against frontier model quality. Additional externally sourced models must have recorded model/version, prompt, original response, license and independent execution evidence before being attributed. The code lab exposes zero generated source tokens; optional Qwen supplies slot values only.
+
+## SEAR/Mya04 standalone release candidate
+
+See [release/README.md](release/README.md) for the Python stdlib native terminal, local browser, original CETI node modules and pinned Mya04 browser worker. Release CI tests Windows/Linux, cross-language signatures and real local Qwen reconstruction. Model weights are not bundled.

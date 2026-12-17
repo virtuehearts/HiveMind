@@ -1,0 +1,12 @@
+{
+  "schema": "darknet.hivemind.demo-emu.v1",
+  "capsules": [
+    {
+      "id": "aurora",
+      "name": "Labs synthetic fixture",
+      "docs": [
+        "The fictional HiveMind capsule Aurora has the test code HV-204."
+      ]
+    }
+  ]
+}

@@ -14,7 +14,9 @@ import {
   createMemoryBlock,
   resolveDefaultApiBase,
   streamRemoteChatCompletion,
-  testRemoteConnection
+  testRemoteConnection,
+  fetchSessionEmus,
+  setSessionEmu
 } from '../api/client';
 
 const makeSessionId = () => Math.random().toString(36).slice(2, 10);
@@ -35,6 +37,8 @@ const ChatPage = () => {
   const [decision, setDecision] = useState<DecisionSnapshot | null>(null);
   const [conversationPreview, setConversationPreview] = useState<ConversationTurn[]>([]);
   const [memoryBlocks, setMemoryBlocks] = useState<MemoryBlock[]>([]);
+  const [receipt, setReceipt] = useState<ChatCompletion['receipt']>();
+  const [retrieval, setRetrieval] = useState<ChatCompletion['retrieval']>();
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
   const [memoryDraft, setMemoryDraft] = useState('');
   const [memoryTitle, setMemoryTitle] = useState('');
@@ -61,6 +65,8 @@ const ChatPage = () => {
     setMessages([{ role: 'assistant', content: 'Session reset. Start a new local chat.' }]);
     setDecision(null);
     setConversationPreview([]);
+    setReceipt(undefined);
+    setRetrieval(undefined);
   };
 
   useEffect(() => {
@@ -126,36 +132,34 @@ const ChatPage = () => {
     setInput('');
 
     if (modelStatus && !modelStatus.available) {
-      setMessages((prev) => {
-        const next = [...prev];
-        const fallback = `Router unavailable. Start the backend and pull ${modelStatus.model}.`;
-
-        if (next[assistantIndex]) {
-          next[assistantIndex] = { ...next[assistantIndex], content: fallback };
-        } else {
-          next.push({ role: 'assistant', content: fallback });
-        }
-
-        return next;
-      });
+      setMessages(prev => [...prev, {role:'assistant', content:`Router unavailable. Pull ${modelStatus.model} and refresh.`}]);
+      return;
+    }
+    if (trimmed.startsWith('/')) {
+      try {
+        const [command, id] = trimmed.split(/\s+/, 2);
+        if (command === '/reset') { regenerateSession(); return; }
+        const mounts = command === '/emus' ? await fetchSessionEmus(sessionId) :
+          (command === '/mount' || command === '/unmount') && id ? await setSessionEmu(sessionId, id, command === '/mount') : null;
+        setMessages(prev => [...prev, {role:'assistant', content: mounts ? 'Active EMUs: ' + (mounts.map(m => m.id).join(', ') || '(none)') : 'Commands: /emus, /mount <id>, /unmount <id>, /reset'}]);
+      } catch { setMessages(prev => [...prev, {role:'assistant', content:'EMU command failed. Check the ID and backend.'}]); }
       return;
     }
 
     try {
       setStatus('routing');
-      const nextDecision = await fetchRouterDecision(trimmed, sessionId);
-      const enrichedDecision: DecisionSnapshot = { ...nextDecision, timestamp: Date.now() };
-      setDecision(enrichedDecision);
-
       setStatus('chatting');
       const completion: ChatCompletion = await fetchChatCompletion(
         trimmed,
         sessionId,
-        nextDecision.transformedQuery || undefined
+        undefined
       );
+      if (completion.decision) setDecision({...completion.decision,timestamp:Date.now()});
       const reply: Message = { role: 'assistant', content: completion.reply };
       setMessages((prev) => [...prev, reply]);
       setConversationPreview(completion.contextUsed || []);
+      setReceipt(completion.receipt);
+      setRetrieval(completion.retrieval);
     } catch (err) {
       console.error('Local router error', err);
       setMessages((prev) => [
@@ -172,13 +176,13 @@ const ChatPage = () => {
 
   const sendRemoteMessage = async () => {
     const trimmed = input.trim();
-    if (!trimmed) return;
+    if (!trimmed || !window.confirm('Send this message to OpenRouter? Local EMUs and local history will not be sent. Pattern redaction cannot guarantee anonymity.')) return;
 
     const userMessage: Message = { role: 'user', content: trimmed };
     let assistantIndex = messages.length + 1;
 
     setMessages((prev) => {
-      const next = [...prev, userMessage, { role: 'assistant', content: '' }];
+      const next: Message[] = [...prev, userMessage, { role: 'assistant', content: '' }];
       assistantIndex = next.length - 1;
       return next;
     });
@@ -315,6 +319,7 @@ const ChatPage = () => {
         </div>
       </div>
 
+      <div className="status-strip"><div className="status-chip"><span className="eyebrow">DARKNET.CA LABS / PROOF OF WORK</span><strong>{receipt ? `Signed receipt · ${receipt.payload.id}` : 'No work receipt yet'}</strong><p className="muted small">{retrieval ? `Retrieval: ${retrieval.mode} ${retrieval.warnings.join(' ')}` : 'Local inference receipts appear here.'}</p>{receipt && <button className="ghost" onClick={() => {const url = URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='hivemind-receipt.json';a.click();URL.revokeObjectURL(url);}}>Export receipt</button>}</div></div>
       <div className="chat-window">
         {messages.map((message, index) => (
           <MessageBubble key={index} role={message.role} content={message.content} />
@@ -467,7 +472,7 @@ const ChatPage = () => {
         <input
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Type a message to chat locally"
+          placeholder="Local chat · /emus · /mount ID · /unmount ID"
           disabled={status !== 'idle'}
         />
         <button type="submit" disabled={status !== 'idle'}>
