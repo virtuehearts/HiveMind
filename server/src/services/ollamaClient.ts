@@ -46,7 +46,8 @@ export class OllamaClient {
     const response = await this.client.chat({
       model,
       messages: routingMessages,
-      stream: false
+      stream: false,
+      format: 'json'
     });
 
     const content = response.message.content.trim();

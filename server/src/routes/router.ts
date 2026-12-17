@@ -26,7 +26,8 @@ import {
   UploadChunkArtifacts,
   EmuBuildJob
 } from '../types';
-import pdfParse from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
+async function pdfParse(data:Buffer):Promise<{text:string}> { const parser = new PDFParse({data}); try { return await parser.getText(); } finally { await parser.destroy(); } }
 import { chatSystemPrompt } from '../services/prompts';
 import { retrieveHybrid } from '../services/hybridRetrieval';
 import { signWorkReceipt } from '../services/workReceipt';
@@ -532,7 +533,7 @@ router.post('/emus/upload', emuUpload.single('file'), (req, res) => {
 
 router.post('/route', async (req, res) => {
   const body = req.body as RouterRequestBody;
-  if (!body?.message) {
+  if (typeof body?.message !== 'string' || !body.message.trim() || body.message.length > 12000) {
     return res.status(400).json({ error: 'Message is required' });
   }
 
@@ -555,7 +556,7 @@ router.post('/route', async (req, res) => {
 
 router.post('/chat', async (req, res) => {
   const body = req.body as RouterRequestBody & { transformedQuery?: string };
-  if (!body?.message) {
+  if (typeof body?.message !== 'string' || !body.message.trim() || body.message.length > 12000) {
     return res.status(400).json({ error: 'Message is required' });
   }
 
@@ -591,7 +592,7 @@ router.post('/chat', async (req, res) => {
       relevantBlocks
     );
     const receipt = signWorkReceipt({ kind: 'hivemind.retrieval', model: completion.model, mode: result.mode, query: body.message, answer: completion.reply, sources: relevantBlocks.map(block => ({id:block.id, text:block.content})), latencyMs: Date.now() - started });
-    res.json({ ...completion, receipt, retrieval: { mode: result.mode, warnings: result.warnings } });
+    res.json({ ...completion, decision, receipt, retrieval: { mode: result.mode, warnings: result.warnings } });
   } catch (error) {
     console.error('Chat error', error);
     res.status(500).json({ error: 'Failed to complete chat' });
@@ -605,7 +606,7 @@ router.post('/chat/remote', async (req, res) => {
     model?: string;
   };
 
-  if (!body?.message) {
+  if (typeof body?.message !== 'string' || !body.message.trim() || body.message.length > 12000) {
     return res.status(400).json({ error: 'Message is required' });
   }
 

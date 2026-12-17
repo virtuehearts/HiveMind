@@ -148,16 +148,13 @@ const ChatPage = () => {
 
     try {
       setStatus('routing');
-      const nextDecision = await fetchRouterDecision(trimmed, sessionId);
-      const enrichedDecision: DecisionSnapshot = { ...nextDecision, timestamp: Date.now() };
-      setDecision(enrichedDecision);
-
       setStatus('chatting');
       const completion: ChatCompletion = await fetchChatCompletion(
         trimmed,
         sessionId,
-        nextDecision.transformedQuery || undefined
+        undefined
       );
+      if (completion.decision) setDecision({...completion.decision,timestamp:Date.now()});
       const reply: Message = { role: 'assistant', content: completion.reply };
       setMessages((prev) => [...prev, reply]);
       setConversationPreview(completion.contextUsed || []);

@@ -12,3 +12,19 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm --workspace server test
+  standalone-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate demo syntax
+        run: |
+          python3 -c "from pathlib import Path; s=Path('demo/index.html').read_text(); Path('/tmp/hive-demo.mjs').write_text(s.split('<script type=\"module\">')[1].split('</script>')[0])"
+          node --check /tmp/hive-demo.mjs
+          node --check demo/verify-receipt.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hivemind-labs-static-demo
+          path: demo/

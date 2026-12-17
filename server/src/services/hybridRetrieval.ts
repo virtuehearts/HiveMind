@@ -31,7 +31,7 @@ export async function retrieveHybrid(memory: EmuMemoryLayer, query:string, sessi
             const text = String(row.text || '');
             const distance = Number(row._distance);
             if (!text || !Number.isFinite(distance) || distance > 1.3) continue;
-            vector.push({id:'vec-'+hash(mount.id+':'+String(row.id)+':'+text).slice(0,32),title:mount.name,content:text,summary:text.slice(0,140),source:'emu:'+mount.id,intent:'fact',tags:[],createdAt:mount.lastModified,updatedAt:mount.lastModified,score:1/(1+distance),isPrivate:true});
+            vector.push({id:'vec-'+hash(mount.id+':'+String(row.id)+':'+text).slice(0,32),title:mount.name,content:text,summary:text.slice(0,140),source:'emu:'+mount.id,intent:'fact',tags:[],createdAt:mount.lastModified || new Date(0).toISOString(),updatedAt:mount.lastModified || new Date(0).toISOString(),score:1/(1+distance),isPrivate:true});
           }
         } catch { warnings.push('Vector index unavailable for '+mount.id+'; using text fallback.'); }
       }

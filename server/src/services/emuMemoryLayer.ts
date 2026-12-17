@@ -325,18 +325,20 @@ export class EmuMemoryLayer {
 
     const destRoot = path.join(this.emuBasePath, targetFolder);
     fs.mkdirSync(this.emuBasePath, { recursive: true });
-    fs.rmSync(destRoot, { recursive: true, force: true });
+    if (fs.existsSync(destRoot)) throw new Error('EMU already exists; use a new capsule version');
+    if (entries.length > 10000 || entries.reduce((sum, entry) => sum + entry.header.size, 0) > 256 * 1024 * 1024) throw new Error('EMU exceeds extraction limits');
+    const staging = fs.mkdtempSync(path.join(this.emuBasePath, '.import-'));
+    try {
 
     for (const entry of entries) {
       const normalized = entry.entryName.replace(/\\/g, '/');
-      if (normalized.includes('..')) {
+      if (normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) || normalized.split('/').includes('..')) {
         throw new Error('EMU archive contains invalid paths');
       }
 
-      const relativePath = normalized.startsWith(targetFolder)
-        ? normalized
-        : path.join(targetFolder, normalized);
-      const destPath = path.join(this.emuBasePath, relativePath);
+      const relativePath = normalized === targetFolder || normalized.startsWith(targetFolder + '/') ? normalized.slice(targetFolder.length).replace(/^\/+/, '') : normalized;
+      const destPath = path.resolve(staging, relativePath);
+      if (destPath !== staging && !destPath.startsWith(staging + path.sep)) throw new Error('Invalid capsule path');
 
       if (entry.isDirectory) {
         fs.mkdirSync(destPath, { recursive: true });
@@ -347,6 +349,9 @@ export class EmuMemoryLayer {
       fs.writeFileSync(destPath, entry.getData());
     }
 
+    if (!fs.existsSync(path.join(staging, 'notes.md'))) throw new Error('Missing notes.md');
+    fs.renameSync(staging, destRoot);
+    } finally { fs.rmSync(staging,{recursive:true,force:true}); }
     this.refreshEmuMounts();
     const folderId = targetFolder.replace(/\.emu$/, '');
     const mounted =

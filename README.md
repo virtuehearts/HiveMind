@@ -307,3 +307,7 @@ Created by **Warren Kreklo**
 Darknet.ca Labs (Est. 2003)  
 📧 admin@darknet.ca  
 🐦 @virtue_hearts
+
+## Labs public demo
+
+The [standalone demo](demo/) adds browser-local Qwen WebGPU, mountable synthetic knowledge capsules, evidence retrieval, signed receipts and an independent pinned-key verifier. See [deployment and limitations](demo/README.md). No public backend required. Dependency audit findings and real runtime testing remain release gates.

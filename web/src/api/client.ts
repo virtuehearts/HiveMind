@@ -13,6 +13,7 @@ export interface ChatCompletion {
   latencyMs?: number;
   tokens?: number;
   contextUsed?: ConversationTurn[];
+  decision?: RouterDecision;
   receipt?: {payload: {id:string}; signature:string; publicKey:string};
   retrieval?: {mode:string; warnings:string[]};
 }

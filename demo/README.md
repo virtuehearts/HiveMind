@@ -1,0 +1,3 @@
+# HiveMind Labs demo
+
+Deploy this directory as static files at `/hivemind/` on an HTTPS host. Local test: `python3 -m http.server 8080 --directory demo`. No desktop backend connection. Qwen model auto-loads on compatible WebGPU; first download approximately 1 GB. The third-party runtime is not audited. Use synthetic/non-sensitive data only. Browser JSON capsules differ from native LanceDB archives. Retrieval fallback is real text search. Browser signing keys are ephemeral; independently pin the public key. Signatures establish integrity, not proof of computation. Target hardware validation is required before release.
