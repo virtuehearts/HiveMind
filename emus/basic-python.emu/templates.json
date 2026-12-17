@@ -1,11 +1,11 @@
 {
   "schema": "darknet.hivemind.code-emu.v1",
   "id": "basic-python",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "language": "python",
   "runtime": "Python 3",
   "license": "MIT",
-  "description": "Auditable, bounded Python starter templates for SEAR.",
+  "description": "Ten reviewed starter templates with executable fixtures; no generated source required for supported requests.",
   "templates": [
     {
       "id": "hello",
@@ -31,6 +31,11 @@
           "message": "Hello, world!"
         },
         "stdout": "Hello, world!\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
       }
     },
     {
@@ -55,6 +60,11 @@
           "name": "Mya"
         },
         "stdout": "Hello, Mya!\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
       }
     },
     {
@@ -87,6 +97,11 @@
           "count": 3
         },
         "stdout": "Hello, world!\nHello, world!\nHello, world!\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
       }
     },
     {
@@ -120,7 +135,214 @@
           "b": 3
         },
         "stdout": "5\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
+      }
+    },
+    {
+      "id": "multiply",
+      "title": "Multiply two integers",
+      "keywords": [
+        "multiply",
+        "product",
+        "multiplication",
+        "times"
+      ],
+      "source": "a = {{a}}\nb = {{b}}\nprint(a * b)\n",
+      "parameters": {
+        "a": {
+          "type": "integer",
+          "default": 6,
+          "min": -1000000,
+          "max": 1000000
+        },
+        "b": {
+          "type": "integer",
+          "default": 7,
+          "min": -1000000,
+          "max": 1000000
+        }
+      },
+      "example": {
+        "parameters": {
+          "a": 6,
+          "b": 7
+        },
+        "stdout": "42\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
+      }
+    },
+    {
+      "id": "parity",
+      "title": "Even or odd",
+      "keywords": [
+        "even",
+        "odd",
+        "parity"
+      ],
+      "source": "n = {{n}}\nprint(\"even\" if n % 2 == 0 else \"odd\")\n",
+      "parameters": {
+        "n": {
+          "type": "integer",
+          "default": 8,
+          "min": -1000000,
+          "max": 1000000
+        }
+      },
+      "example": {
+        "parameters": {
+          "n": 8
+        },
+        "stdout": "even\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
+      }
+    },
+    {
+      "id": "temperature",
+      "title": "Celsius to Fahrenheit",
+      "keywords": [
+        "celsius",
+        "fahrenheit",
+        "temperature",
+        "convert"
+      ],
+      "source": "celsius = {{celsius}}\nprint(f\"{celsius * 9 / 5 + 32:.1f}\")\n",
+      "parameters": {
+        "celsius": {
+          "type": "integer",
+          "default": 20,
+          "min": -273,
+          "max": 1000
+        }
+      },
+      "example": {
+        "parameters": {
+          "celsius": 20
+        },
+        "stdout": "68.0\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
+      }
+    },
+    {
+      "id": "list_sum",
+      "title": "Sum three list items",
+      "keywords": [
+        "list",
+        "total",
+        "sum",
+        "items",
+        "array"
+      ],
+      "source": "numbers = [{{a}}, {{b}}, {{c}}]\nprint(sum(numbers))\n",
+      "parameters": {
+        "a": {
+          "type": "integer",
+          "default": 1,
+          "min": -1000000,
+          "max": 1000000
+        },
+        "b": {
+          "type": "integer",
+          "default": 2,
+          "min": -1000000,
+          "max": 1000000
+        },
+        "c": {
+          "type": "integer",
+          "default": 3,
+          "min": -1000000,
+          "max": 1000000
+        }
+      },
+      "example": {
+        "parameters": {
+          "a": 1,
+          "b": 2,
+          "c": 3
+        },
+        "stdout": "6\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
+      }
+    },
+    {
+      "id": "reverse",
+      "title": "Reverse text",
+      "keywords": [
+        "reverse",
+        "backwards",
+        "backward",
+        "string"
+      ],
+      "source": "text = {{text}}\nprint(text[::-1])\n",
+      "parameters": {
+        "text": {
+          "type": "string",
+          "default": "HiveMind",
+          "maxLength": 160
+        }
+      },
+      "example": {
+        "parameters": {
+          "text": "HiveMind"
+        },
+        "stdout": "dniMeviH\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
+      }
+    },
+    {
+      "id": "factorial",
+      "title": "Calculate factorial",
+      "keywords": [
+        "factorial"
+      ],
+      "source": "result = 1\nfor n in range(2, {{n}} + 1):\n    result *= n\nprint(result)\n",
+      "parameters": {
+        "n": {
+          "type": "integer",
+          "default": 5,
+          "min": 0,
+          "max": 18
+        }
+      },
+      "example": {
+        "parameters": {
+          "n": 5
+        },
+        "stdout": "120\n"
+      },
+      "provenance": {
+        "model": "OpenAI GPT-6.2",
+        "method": "model-authored template; deterministic rendering; CPython fixture included",
+        "verification": "CI test suite"
       }
     }
-  ]
+  ],
+  "provenance": {
+    "authoringModel": "OpenAI GPT-6.2",
+    "origin": "Authored in ChatGPT for Darknet.ca Labs; model attribution is self-reported, not a provider-signed attestation.",
+    "validation": "Run demo/code-core.test.mjs against actual CPython. No independent cross-model validation claimed."
+  }
 }
