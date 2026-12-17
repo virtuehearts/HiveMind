@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0-rc2 — The data cassette (2026-12-17)
+
+- identity.dat is one cassette for the whole family: the native loader
+  accepts the JS chambers' JSON cassette, a raw 32-byte secret, or a hex
+  secret; the browser chamber gains Save/Load identity.dat. Every
+  implementation derives both names for the key (node-/NODE and
+  jn1/CETI) plus the Bitcoin address.
+- Proven 2026-12-17: 30 cross-chamber checks — same secret, same key,
+  signatures cross-verify between Python and JS, a JS cassette seals a
+  native HiveMind ledger, a raw cassette seals a JS chamber chain,
+  tampered cassettes rejected everywhere.
+- Proof of work: 96-check reconstruction proof recorded (byte-identical
+  template reconstruction, zero generated source tokens, refusal over
+  improvisation).
+
 ## 0.2.0-rc1 — The SEAR edition joins the CETI family (2026-12-17)
 
 - HiveMind returns as **HiveMind // SEAR**, Chamber EMU of the CETI family: the 2025 EMU protocol rebuilt on the CETI substrate.
